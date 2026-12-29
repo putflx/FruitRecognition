@@ -1,26 +1,38 @@
 
+import os
+import urllib.request
 import streamlit as st
 import tensorflow as tf
 import numpy as np
 from PIL import Image
 
-# Page configuration
 st.set_page_config(
     page_title="Fruit Recognition AI",
     page_icon="🍎",
     layout="centered"
 )
 
-# Load trained model
+# Model download settings
+MODEL_URL = "https://github.com/putflx/FruitRecognition/releases/download/v1.0/fruit_model.keras"
+MODEL_PATH = "model/fruit_model.keras"
+
+# Download model automatically
 @st.cache_resource
 def load_model():
-    return tf.keras.models.load_model(
-        "model/fruit_model.keras"
-    )
+    os.makedirs("model", exist_ok=True)
+
+    if not os.path.exists(MODEL_PATH):
+        with st.spinner("Downloading AI model..."):
+            urllib.request.urlretrieve(
+                MODEL_URL,
+                MODEL_PATH
+            )
+
+    return tf.keras.models.load_model(MODEL_PATH)
+
 
 model = load_model()
 
-# Fruit categories
 class_names = [
     "Apple",
     "Banana",
@@ -29,7 +41,6 @@ class_names = [
     "Orange"
 ]
 
-# Website title
 st.title("🍎 Fruit Recognition AI")
 st.write(
     "Upload an image of a fruit and let AI "
@@ -38,7 +49,6 @@ st.write(
 
 st.divider()
 
-# Upload image
 uploaded_file = st.file_uploader(
     "Choose a fruit image",
     type=["jpg", "jpeg", "png"]
@@ -58,37 +68,23 @@ if uploaded_file is not None:
 
         with st.spinner("AI is analyzing your image..."):
 
-            # Resize image
             resized_image = image.resize((180, 180))
-
-            # Convert to array
             image_array = np.array(resized_image)
+            image_array = np.expand_dims(image_array, axis=0)
 
-            # Add batch dimension
-            image_array = np.expand_dims(
-                image_array,
-                axis=0
-            )
-
-            # Predict
             predictions = model.predict(
                 image_array,
                 verbose=0
             )
 
             predicted_index = np.argmax(predictions[0])
-
-            predicted_fruit = class_names[
-                predicted_index
-            ]
+            predicted_fruit = class_names[predicted_index]
 
             confidence = float(
                 predictions[0][predicted_index]
             ) * 100
 
-        # Display result
         st.divider()
-
         st.success("Recognition Completed!")
 
         st.subheader(
@@ -106,10 +102,7 @@ if uploaded_file is not None:
             class_names,
             predictions[0]
         ):
-            st.write(
-                f"{fruit}: {score * 100:.2f}%"
-            )
-
+            st.write(f"{fruit}: {score * 100:.2f}%")
             st.progress(float(score))
 
 st.divider()
